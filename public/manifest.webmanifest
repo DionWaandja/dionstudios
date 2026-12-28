@@ -1,0 +1,12 @@
+{
+  "name": "DionStudios — On-device Video Studio",
+  "short_name": "DionStudios",
+  "description": "An editing agent, content writer and text-to-video studio that runs in your browser.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0a09",
+  "theme_color": "#0b0a09",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
