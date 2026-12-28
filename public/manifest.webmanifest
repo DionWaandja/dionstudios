@@ -1,12 +1,21 @@
 {
-  "name": "DionStudios — On-device Video Studio",
+  "id": "/",
+  "name": "DionStudios",
   "short_name": "DionStudios",
-  "description": "An editing agent, content writer and text-to-video studio that runs in your browser.",
-  "start_url": "/",
+  "description": "DionStudios video editor. Cut, add music, slow motion, transitions and sounds on your phone or laptop. Works offline.",
+  "start_url": "/?app=1",
+  "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
   "background_color": "#0b0a09",
   "theme_color": "#0b0a09",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["video", "photo", "productivity"],
   "icons": [
-    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

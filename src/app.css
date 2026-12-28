@@ -1,0 +1,421 @@
+/* ---------- Install button ---------- */
+
+.side-foot {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.side-foot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.side-install {
+  justify-content: center;
+  width: 100%;
+  min-height: 40px;
+}
+
+.install-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 1px solid rgba(240, 181, 82, 0.5);
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(240, 181, 82, 0.22), rgba(240, 181, 82, 0.07));
+  color: var(--gold-light);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.install-btn:hover {
+  border-color: rgba(240, 181, 82, 0.8);
+  background: linear-gradient(135deg, rgba(240, 181, 82, 0.32), rgba(240, 181, 82, 0.12));
+}
+
+.install-btn:active {
+  transform: scale(0.97);
+}
+
+.appset-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(5, 4, 3, 0.84);
+  backdrop-filter: blur(8px);
+}
+
+.appset-screen {
+  width: min(700px, 100%);
+  max-height: min(92vh, 940px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--bg-soft);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+
+.appset-screen-sm {
+  width: min(560px, 100%);
+}
+
+.appset-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px 22px 16px;
+  border-bottom: 1px solid var(--line-soft);
+  background: linear-gradient(180deg, rgba(240, 181, 82, 0.08), transparent);
+}
+
+.appset-head h2 {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(28px, 5vw, 36px);
+  font-weight: 600;
+  line-height: 1.05;
+  color: var(--ink);
+}
+
+.appset-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 22px calc(22px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.appset-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 16px 18px;
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  background: var(--panel);
+}
+
+.appset-card h3 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.appset-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.appset-row > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.appset-row strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.appset-row small {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.appset-col {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.appset-row-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.appset-row-top > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.appset-val {
+  flex: none;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--gold-light);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.appset-col input[type='range'] {
+  width: 100%;
+  accent-color: var(--gold);
+}
+
+.appset-seg {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.appset-seg button {
+  min-height: 36px;
+  padding: 7px 13px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.appset-seg button.is-active {
+  background: linear-gradient(135deg, rgba(240, 181, 82, 0.95), rgba(255, 212, 138, 0.85));
+  color: #201608;
+}
+
+.appset-seg-wrap {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.appset-switch {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: 50px;
+  height: 30px;
+}
+
+.appset-switch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.appset-switch span {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--line-soft);
+  transition: background 0.2s ease;
+}
+
+.appset-switch span::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff6e6;
+  transition: transform 0.2s ease;
+}
+
+.appset-switch input:checked + span {
+  background: rgba(240, 181, 82, 0.85);
+}
+
+.appset-switch input:checked + span::after {
+  transform: translateX(20px);
+}
+
+.appset-stat {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.appset-stat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.appset-stat-box small {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.appset-stat-box strong {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--gold-light);
+}
+
+.appset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.appset-actions .btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.appset-update {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-soft);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.appset-update-ok {
+  border-color: rgba(240, 181, 82, 0.35);
+  color: var(--gold-light);
+}
+
+.appset-update-new {
+  border-color: rgba(240, 181, 82, 0.6);
+  color: var(--gold-light);
+}
+
+.appset-update-new a {
+  color: #fff3dc;
+  font-weight: 800;
+}
+
+.appset-update-error {
+  border-color: rgba(255, 122, 102, 0.45);
+  color: #ffb5a9;
+}
+
+.appset-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.appset-steps strong {
+  color: var(--ink);
+}
+
+.appset-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  padding-top: 4px;
+}
+
+.appset-foot span {
+  font-size: 11px;
+  color: var(--muted-2);
+  line-height: 1.45;
+}
+
+.appset-foot .btn {
+  padding: 8px 14px;
+  min-height: 38px;
+}
+
+.appset-card .pn-note {
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .topbar-right {
+    gap: 6px;
+  }
+
+  .topbar-right .top-chip {
+    display: none;
+  }
+
+  .install-btn {
+    padding: 8px 11px;
+    font-size: 11.5px;
+  }
+
+  .appset-backdrop {
+    padding: 0;
+  }
+
+  .appset-screen {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+    border: 0;
+  }
+
+  .appset-head {
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 18px 14px;
+  }
+
+  .appset-body {
+    padding: 14px 14px calc(26px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .appset-row {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 400px) {
+  .install-btn span {
+    font-size: 11px;
+  }
+
+  .topbar-brand .brand-word {
+    font-size: 21px;
+  }
+}

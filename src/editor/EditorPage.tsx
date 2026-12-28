@@ -45,7 +45,12 @@ import {
 } from './presets';
 import { defaultAdjust, defaultProject } from './types';
 import { backgroundRemovalSupported, renderFrame } from './render';
+import { assetRuntime } from '../lib/media';
+import { isAndroidApk, saveBlobToDevice } from '../lib/appMode';
+import type { EditorAppSettings } from '../lib/appSettings';
+import { readAutosave, savedAudioToAsset, savedMediaToAsset, writeAutosave, type SavedAudio, type SavedMedia } from '../lib/autosave';
 import type {
+  AudioAsset,
   AudioClip,
   EditorAspect,
   EditorProject,
@@ -60,6 +65,7 @@ import type {
 interface EditorPageProps {
   active: boolean;
   notify: (message: string) => void;
+  appSettings: EditorAppSettings;
 }
 
 /* ---------- Speech recognition (keyless browser API) ---------- */
@@ -171,9 +177,12 @@ function newClipForAsset(asset: MediaAsset): VideoClip {
   };
 }
 
-export function EditorPage({ active, notify }: EditorPageProps) {
+export function EditorPage({ active, notify, appSettings }: EditorPageProps) {
+  const appSettingsRef = useRef(appSettings);
+  appSettingsRef.current = appSettings;
+
   /* ---------- Project + history ---------- */
-  const [project, setProjectState] = useState<EditorProject>(() => defaultProject());
+  const [project, setProjectState] = useState<EditorProject>(() => ({ ...defaultProject(), aspect: appSettings.aspect }));
   const projectRef = useRef(project);
   const pastRef = useRef<EditorProject[]>([]);
   const futureRef = useRef<EditorProject[]>([]);
@@ -235,7 +244,10 @@ export function EditorPage({ active, notify }: EditorPageProps) {
   const mediaMap = useMemo(() => new Map(media.map((m) => [m.id, m])), [media]);
   const mediaMapRef = useRef(mediaMap);
   mediaMapRef.current = mediaMap;
-  const [audioAssets, setAudioAssets] = useState<Array<{ id: string; name: string; url: string; duration: number; waveform: number[] }>>([]);
+  const [audioAssets, setAudioAssets] = useState<AudioAsset[]>([]);
+  const mediaBlobsRef = useRef(new Map<string, Blob>());
+  const audioBlobsRef = useRef(new Map<string, Blob>());
+  const [autosaveReady, setAutosaveReady] = useState(false);
 
   /* ---------- UI state ---------- */
   const [selected, setSelected] = useState<SelectedItem>(null);
@@ -297,8 +309,9 @@ export function EditorPage({ active, notify }: EditorPageProps) {
   /* ---------- Media ---------- */
   const addMediaFiles = useCallback(
     async (files: File[]) => {
-      const { assets, errors } = await loadEditorMedia(files);
+      const { assets, errors, blobs } = await loadEditorMedia(files);
       if (assets.length) {
+        blobs.forEach((blob, id) => mediaBlobsRef.current.set(id, blob));
         setMedia((prev) => [...prev, ...assets]);
         mediaRef.current = [...mediaRef.current, ...assets];
         commit('Add media', (p) => {
@@ -352,6 +365,7 @@ export function EditorPage({ active, notify }: EditorPageProps) {
       for (const file of files) {
         try {
           const asset = await inspectAudioFile(file);
+          audioBlobsRef.current.set(asset.id, file);
           setAudioAssets((prev) => [...prev, asset]);
           addAudioClipFromAsset(asset.id, asset.name, asset.duration, asset.waveform, startAt);
           added.push(asset.name);
@@ -985,7 +999,8 @@ export function EditorPage({ active, notify }: EditorPageProps) {
       const durationSec = clamp(round2(dur), 0.2, 2);
       commit('Transition', (p) => {
         const hasSound = sound !== 'none' && sound !== '';
-        const nextSetting = type === 'none' && !hasSound ? null : { type, duration: durationSec, sound, soundVolume: 0.9 };
+        const defaultVolume = clamp(appSettingsRef.current.transitionSoundVolume, 0, 1.5);
+        const nextSetting = type === 'none' && !hasSound ? null : { type, duration: durationSec, sound, soundVolume: defaultVolume };
         const clips = p.clips.map((c) => (c.id === clipId ? { ...c, transitionOut: nextSetting } : c));
         const spans = clipSpans(clips);
         const idx = spans.findIndex((s) => s.clip.id === clipId);
@@ -1004,7 +1019,7 @@ export function EditorPage({ active, notify }: EditorPageProps) {
               timelineStart: Math.max(0, round2(cutTime - 0.1)),
               sourceStart: 0,
               duration: len,
-              volume: 0.9,
+              volume: defaultVolume,
               fadeIn: 0,
               fadeOut: 0.06,
               waveform: waveformFromPcm(getSoundPcm(sound, 48000), 60),
@@ -1081,7 +1096,7 @@ export function EditorPage({ active, notify }: EditorPageProps) {
 
   /* ---------- Export ---------- */
   const [exportOpen, setExportOpen] = useState(false);
-  const [quality, setQuality] = useState<'hd' | 'full'>('hd');
+  const [quality, setQuality] = useState<'hd' | 'full'>(() => appSettings.exportQuality);
   const [exporting, setExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState<ExportProgress | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -1112,6 +1127,7 @@ export function EditorPage({ active, notify }: EditorPageProps) {
 
   const openExport = () => {
     previewRef.current?.pause();
+    setQuality(appSettingsRef.current.exportQuality);
     setExportOpen(true);
     setExportError(null);
     setExportResult(null);
@@ -1165,8 +1181,16 @@ export function EditorPage({ active, notify }: EditorPageProps) {
 
   const handleCancelExport = () => exportAbortRef.current?.abort();
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if (!exportResult) return;
+    if (isAndroidApk()) {
+      notify(`Saving ${exportResult.filename} to your phone…`);
+      const saved = await saveBlobToDevice(exportResult.blob, exportResult.filename);
+      if (saved) {
+        notify(saved.ok ? `${exportResult.filename} saved to ${saved.message.replace(/^Saved to /, '')}` : `Could not save the video: ${saved.message}`);
+        return;
+      }
+    }
     const url = URL.createObjectURL(exportResult.blob);
     const a = document.createElement('a');
     a.href = url;
@@ -1178,6 +1202,80 @@ export function EditorPage({ active, notify }: EditorPageProps) {
     window.setTimeout(() => URL.revokeObjectURL(url), 30000);
     notify(`Download started: ${exportResult.filename}`);
   };
+
+  /* ---------- Auto-save: restore the last project on open, save changes while editing ---------- */
+  useEffect(() => {
+    let cancelled = false;
+    const finish = () => {
+      if (!cancelled) setAutosaveReady(true);
+    };
+    if (!appSettingsRef.current.autoSave) {
+      finish();
+      return;
+    }
+    readAutosave()
+      .then((rec) => {
+        if (cancelled) return;
+        if (rec && rec.project && Array.isArray(rec.project.clips)) {
+          const assets: MediaAsset[] = [];
+          const blobs = new Map<string, Blob>();
+          for (const m of rec.media || []) {
+            try {
+              const url = URL.createObjectURL(m.blob);
+              const asset = savedMediaToAsset(m, url);
+              assets.push(asset);
+              blobs.set(asset.id, m.blob);
+              assetRuntime.add({ id: asset.id, name: asset.name, kind: asset.kind, mime: asset.mime, url, duration: asset.duration, width: asset.width, height: asset.height, size: asset.size });
+            } catch {
+              // skip a broken entry
+            }
+          }
+          mediaBlobsRef.current = blobs;
+          const audios: AudioAsset[] = [];
+          const ab = new Map<string, Blob>();
+          for (const a of rec.audio || []) {
+            try {
+              const url = URL.createObjectURL(a.blob);
+              audios.push(savedAudioToAsset(a, url));
+              ab.set(a.id, a.blob);
+            } catch {
+              // skip a broken entry
+            }
+          }
+          audioBlobsRef.current = ab;
+          setMedia(assets);
+          mediaRef.current = assets;
+          setAudioAssets(audios);
+          setProject(rec.project);
+          if (rec.project.clips.length || rec.project.texts.length || rec.project.audio.length || rec.project.stickers.length) {
+            notify('Last edits restored from auto-save.');
+          }
+        }
+        finish();
+      })
+      .catch(() => finish());
+    return () => {
+      cancelled = true;
+    };
+  }, [notify, setProject]);
+
+  useEffect(() => {
+    if (!autosaveReady || !appSettings.autoSave) return;
+    const timer = window.setTimeout(() => {
+      const savedMedia: SavedMedia[] = [];
+      for (const m of media) {
+        const blob = mediaBlobsRef.current.get(m.id);
+        if (blob) savedMedia.push({ id: m.id, name: m.name, kind: m.kind, mime: m.mime, duration: m.duration, width: m.width, height: m.height, size: m.size, blob });
+      }
+      const savedAudio: SavedAudio[] = [];
+      for (const a of audioAssets) {
+        const blob = audioBlobsRef.current.get(a.id);
+        if (blob) savedAudio.push({ id: a.id, name: a.name, duration: a.duration, waveform: a.waveform, blob });
+      }
+      writeAutosave({ savedAt: Date.now(), project: projectRef.current, media: savedMedia, audio: savedAudio }).catch(() => undefined);
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [project, media, audioAssets, autosaveReady, appSettings.autoSave]);
 
   /* ---------- Keyboard shortcuts ---------- */
   useEffect(() => {
@@ -1411,7 +1509,7 @@ export function EditorPage({ active, notify }: EditorPageProps) {
         support={support}
         onExport={() => void handleExport()}
         onCancel={handleCancelExport}
-        onDownload={handleDownload}
+        onDownload={() => void handleDownload()}
         clipCount={project.clips.length}
         audioCount={project.audio.length}
         slowCount={slowCount}

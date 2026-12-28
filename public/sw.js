@@ -1,14 +1,38 @@
 /* DionStudios offline cache. The app has no server API; everything runs in the browser. */
-const CACHE = 'dionstudios-v3';
+const CACHE = 'dionstudios-v2.0.0';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg'];
 
+async function precache() {
+  const cache = await caches.open(CACHE);
+  let urls = SHELL;
+  try {
+    const res = await fetch('/precache.json', { cache: 'no-store' });
+    if (res.ok) {
+      const info = await res.json();
+      if (info && Array.isArray(info.files)) {
+        urls = Array.from(new Set([...SHELL, ...info.files.filter((u) => typeof u === 'string' && u.startsWith('/'))]));
+      }
+    }
+  } catch {
+    // fall back to the shell list
+  }
+  await Promise.all(
+    urls.map((u) =>
+      cache
+        .add(new Request(u, { cache: 'reload' }))
+        .catch(() => undefined)
+    )
+  );
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(precache().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys()
+    caches
+      .keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
@@ -31,6 +55,7 @@ self.addEventListener('message', (event) => {
       )
     );
   }
+  if (data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('fetch', (event) => {
@@ -38,6 +63,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // Never cache the installer or update information.
+  if (url.pathname.startsWith('/download/') || url.pathname.startsWith('/api/') || url.pathname === '/version.json' || url.pathname === '/precache.json') return;
 
   if (req.mode === 'navigate') {
     event.respondWith(

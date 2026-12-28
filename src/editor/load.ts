@@ -66,9 +66,10 @@ async function inspectVideo(url: string): Promise<{ width: number; height: numbe
   }
 }
 
-export async function loadEditorMedia(files: File[]): Promise<{ assets: MediaAsset[]; errors: string[] }> {
+export async function loadEditorMedia(files: File[]): Promise<{ assets: MediaAsset[]; errors: string[]; blobs: Map<string, Blob> }> {
   const assets: MediaAsset[] = [];
   const errors: string[] = [];
+  const blobs = new Map<string, Blob>();
   for (const file of files) {
     const mime = file.type || '';
     const isImage = mime.startsWith('image/') || (!mime && /^(png|jpe?g|webp|gif|avif|bmp)$/i.test(ext(file.name)));
@@ -107,12 +108,13 @@ export async function loadEditorMedia(files: File[]): Promise<{ assets: MediaAss
         size: asset.size,
       });
       assets.push(asset);
+      blobs.set(asset.id, file);
     } catch (error) {
       URL.revokeObjectURL(url);
       errors.push(`${file.name}: ${error instanceof Error ? error.message : 'could not load this file.'}`);
     }
   }
-  return { assets, errors };
+  return { assets, errors, blobs };
 }
 
 export function releaseEditorMedia(asset: MediaAsset): void {

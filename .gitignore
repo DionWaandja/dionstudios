@@ -3,3 +3,9 @@ dist
 test-assets
 *.log
 .DS_Store
+
+# Android build output and signing key (never commit the key)
+android/assets/
+android/build/
+android/signing/
+android/assets

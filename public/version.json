@@ -1,0 +1,6 @@
+{
+  "version": "2.0.0",
+  "build": "2026-12-28",
+  "apk": "/api/download/android",
+  "notes": "Installable app with App settings, auto-save, offline cache and an Android APK."
+}

@@ -5,6 +5,10 @@ import { clearLlmKey, loadSettings, saveSettings } from './lib/storage';
 import { BrandMark, Icon } from './components/Icon';
 import type { IconName } from './components/Icon';
 import { SettingsModal } from './components/SettingsModal';
+import { AppSettingsScreen } from './components/AppSettings';
+import { InstallSheet } from './components/InstallSheet';
+import { loadAppSettings, saveAppSettings, type EditorAppSettings } from './lib/appSettings';
+import { isAndroidApk, isInstalledApp } from './lib/appMode';
 import { EditorPage } from './editor/EditorPage';
 import { ContentPage } from './pages/ContentPage';
 import { TextVideoPage } from './pages/TextVideoPage';
@@ -30,6 +34,11 @@ export function App() {
   const [tab, setTab] = useState<Tab>(() => readTabFromHash());
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [appSettingsOpen, setAppSettingsOpen] = useState(false);
+  const [installOpen, setInstallOpen] = useState(false);
+  const [appMode, setAppMode] = useState<boolean>(() => isInstalledApp());
+  const [appSettings, setAppSettings] = useState<EditorAppSettings>(() => loadAppSettings());
+  const [installPrompt, setInstallPrompt] = useState<{ prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } | null>(null);
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
   const [t2vSeed, setT2vSeed] = useState<T2VSeed | null>(null);
   const [offline, setOffline] = useState<OfflineState>('checking');
@@ -66,8 +75,64 @@ export function App() {
     return () => assetRuntime.attachHost(null);
   }, []);
 
+  // Installed app mode: the APK bundles every file, so there is nothing to cache.
+  // An installed web app (PWA) still registers the worker so updates arrive.
+  const openSettings = useCallback(() => {
+    if (isInstalledApp()) setAppSettingsOpen(true);
+    else setSettingsOpen(true);
+  }, []);
+
+  const handleAppSettingsChange = useCallback((next: EditorAppSettings) => {
+    setAppSettings(next);
+    saveAppSettings(next);
+  }, []);
+
+  // The install prompt offered by Chrome / Edge, when the browser decides the app can be installed.
+  useEffect(() => {
+    const onBeforeInstall = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as unknown as { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> });
+    };
+    const onInstalled = () => {
+      setInstallPrompt(null);
+      setAppMode(true);
+      notify('DionStudios is installed. Open it from your home screen or app list.');
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, [notify]);
+
+  // Open the app when launched from the home screen: the App settings screen opens first, once per launch.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const wantsSettings = window.location.hash.replace('#', '').toLowerCase() === 'app-settings';
+    if (!isInstalledApp() && params.get('app') !== '1' && !wantsSettings) return;
+    setAppMode(true);
+    if (wantsSettings) {
+      setAppSettingsOpen(true);
+      return;
+    }
+    try {
+      const KEY = 'dionstudios.appsettings.opened';
+      if (!window.sessionStorage.getItem(KEY)) {
+        window.sessionStorage.setItem(KEY, '1');
+        setAppSettingsOpen(true);
+      }
+    } catch {
+      // session storage blocked: skip the first-open screen
+    }
+  }, []);
+
   // Service worker: cache the shell and every loaded asset so a reload works offline.
   useEffect(() => {
+    if (isAndroidApk()) {
+      setOffline('ready');
+      return;
+    }
     if (!import.meta.env.PROD || !('serviceWorker' in navigator)) {
       setOffline('dev');
       return;
@@ -82,7 +147,7 @@ export function App() {
           .getEntriesByType('resource')
           .map((entry) => entry.name)
           .filter((url) => url.startsWith(origin) && /\.(js|css|woff2?|ttf|svg|webmanifest)(\?|$)/i.test(url));
-        const urls = Array.from(new Set([...resources, `${origin}/`, `${origin}/index.html`, `${origin}/manifest.webmanifest`, `${origin}/favicon.svg`]));
+        const urls = Array.from(new Set([...resources, `${origin}/`, `${origin}/index.html`, `${origin}/manifest.webmanifest`, `${origin}/favicon.svg`, `${origin}/version.json`]));
         const worker = reg.active ?? navigator.serviceWorker.controller;
         if (worker) worker.postMessage({ type: 'CACHE_URLS', urls });
         if (!cancelled) setOffline('ready');
@@ -110,6 +175,27 @@ export function App() {
   const handleRemoveLlmKey = () => {
     setSettings((prev) => clearLlmKey(prev));
     notify('Writing model key removed from this browser.');
+  };
+
+  const promptInstall = async () => {
+    setInstallOpen(false);
+    if (!installPrompt) return;
+    try {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      setInstallPrompt(null);
+      notify(choice.outcome === 'accepted' ? 'Installing DionStudios…' : 'Install cancelled. You can install later from this button.');
+    } catch {
+      setInstallOpen(true);
+    }
+  };
+
+  const handleInstallClick = () => {
+    if (isInstalledApp()) {
+      setAppSettingsOpen(true);
+      return;
+    }
+    setInstallOpen(true);
   };
 
   const handleSendToTextVideo = (script: string) => {
@@ -162,12 +248,23 @@ export function App() {
         </div>
 
         <div className="side-foot">
-          <span className="offline-chip" title="The app has no server API. Its shell and loaded assets are cached in this browser.">
-            <span className={`offline-dot offline-${offline}`} /> {offlineText}
-          </span>
-          <button type="button" className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="Open key settings" title="Keys & connections">
-            <Icon name="settings" size={18} />
-          </button>
+          {appMode ? (
+            <button type="button" className="install-btn side-install" onClick={() => setAppSettingsOpen(true)} aria-label="Open app settings" data-testid="app-settings-btn-side">
+              <Icon name="settings" size={15} /> <span>App settings</span>
+            </button>
+          ) : (
+            <button type="button" className="install-btn side-install" onClick={handleInstallClick} aria-label="Install app" data-testid="install-app-btn-side">
+              <Icon name="download" size={15} /> <span>Install app</span>
+            </button>
+          )}
+          <div className="side-foot-row">
+            <span className="offline-chip" title="The app has no server API. Its shell and loaded assets are cached in this browser.">
+              <span className={`offline-dot offline-${offline}`} /> {offlineText}
+            </span>
+            <button type="button" className="icon-btn" onClick={openSettings} aria-label={appMode ? 'Open app settings' : 'Open key settings'} title={appMode ? 'App settings' : 'Keys & connections'}>
+              <Icon name="settings" size={18} />
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -179,7 +276,16 @@ export function App() {
           </button>
           <div className="topbar-right">
             <span className="top-chip">ON-DEVICE</span>
-            <button type="button" className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="Open key settings">
+            {appMode ? (
+              <button type="button" className="install-btn" onClick={() => setAppSettingsOpen(true)} aria-label="Open app settings" data-testid="app-settings-btn">
+                <Icon name="settings" size={16} /> <span>App settings</span>
+              </button>
+            ) : (
+              <button type="button" className="install-btn" onClick={handleInstallClick} aria-label="Install app" data-testid="install-app-btn">
+                <Icon name="download" size={16} /> <span>Install app</span>
+              </button>
+            )}
+            <button type="button" className="icon-btn" onClick={openSettings} aria-label={appMode ? 'Open app settings' : 'Open key settings'} title={appMode ? 'App settings' : 'Keys & connections'}>
               <Icon name="settings" size={18} />
             </button>
           </div>
@@ -187,14 +293,14 @@ export function App() {
 
         <main className="main-content">
           <div className="page-wrap" hidden={tab !== 'studio'}>
-            <EditorPage active={tab === 'studio'} notify={notify} />
+            <EditorPage active={tab === 'studio'} notify={notify} appSettings={appSettings} />
           </div>
           <div className="page-wrap" hidden={tab !== 'content'}>
             <ContentPage
               active={tab === 'content'}
               notify={notify}
               settings={settings}
-              onOpenSettings={() => setSettingsOpen(true)}
+              onOpenSettings={openSettings}
               onSendToTextVideo={handleSendToTextVideo}
             />
           </div>
@@ -204,7 +310,7 @@ export function App() {
               notify={notify}
               seed={t2vSeed}
               settings={settings}
-              onOpenSettings={() => setSettingsOpen(true)}
+              onOpenSettings={openSettings}
             />
           </div>
         </main>
@@ -229,6 +335,21 @@ export function App() {
           </button>
         ))}
       </nav>
+
+      <AppSettingsScreen
+        open={appSettingsOpen}
+        onClose={() => setAppSettingsOpen(false)}
+        settings={appSettings}
+        onChange={handleAppSettingsChange}
+        notify={notify}
+      />
+
+      <InstallSheet
+        open={installOpen}
+        onClose={() => setInstallOpen(false)}
+        onPromptInstall={() => void promptInstall()}
+        hasPrompt={Boolean(installPrompt)}
+      />
 
       <SettingsModal
         open={settingsOpen}
