@@ -31,6 +31,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
 ) {
   const size = previewFrameSize(project.aspect);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const offRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
 
   const projectRef = useRef(project);
@@ -123,7 +124,28 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     }
     busyRef.current = true;
     try {
-      await renderFrame(ctx, projectRef.current, mediaRef.current, t);
+      // Paint into an offscreen buffer first and copy it in one step, so the
+      // visible canvas keeps the last good frame while a video seek is pending.
+      let off = offRef.current;
+      if (!off) {
+        off = document.createElement('canvas');
+        offRef.current = off;
+      }
+      if (off.width !== canvas.width || off.height !== canvas.height) {
+        off.width = canvas.width;
+        off.height = canvas.height;
+      }
+      const octx = off.getContext('2d', { alpha: false });
+      if (octx) {
+        await renderFrame(octx, projectRef.current, mediaRef.current, t);
+        ctx.save();
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.drawImage(off, 0, 0);
+        ctx.restore();
+      } else {
+        await renderFrame(ctx, projectRef.current, mediaRef.current, t);
+      }
       setError((prev) => (prev ? null : prev));
     } catch (err) {
       setError(errorMessage(err));
