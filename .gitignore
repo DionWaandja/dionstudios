@@ -1,0 +1,6 @@
+node_modules
+dist
+test-assets
+test-artifacts
+*.log
+.DS_Store
