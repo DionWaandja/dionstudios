@@ -5,7 +5,7 @@ import { clearLlmKey, loadSettings, saveSettings } from './lib/storage';
 import { BrandMark, Icon } from './components/Icon';
 import type { IconName } from './components/Icon';
 import { SettingsModal } from './components/SettingsModal';
-import { StudioPage } from './pages/StudioPage';
+import { EditorPage } from './editor/EditorPage';
 import { ContentPage } from './pages/ContentPage';
 import { TextVideoPage } from './pages/TextVideoPage';
 import type { T2VSeed } from './pages/TextVideoPage';
@@ -14,7 +14,7 @@ type Tab = 'studio' | 'content' | 'text';
 type OfflineState = 'checking' | 'ready' | 'unavailable' | 'dev';
 
 const TABS: { id: Tab; no: string; label: string; short: string; sub: string; icon: IconName }[] = [
-  { id: 'studio', no: '01', label: 'Editing Agent', short: 'Edit', sub: 'Plan, cut and render', icon: 'studio' },
+  { id: 'studio', no: '01', label: 'Editor', short: 'Edit', sub: 'Full CapCut-style editor', icon: 'studio' },
   { id: 'content', no: '02', label: 'Content Agent', short: 'Content', sub: 'Hooks, script, captions', icon: 'sparkles' },
   { id: 'text', no: '03', label: 'Text → Video', short: 'Text → Video', sub: 'Type a script, get a film', icon: 'film' },
 ];
@@ -187,7 +187,7 @@ export function App() {
 
         <main className="main-content">
           <div className="page-wrap" hidden={tab !== 'studio'}>
-            <StudioPage active={tab === 'studio'} notify={notify} />
+            <EditorPage active={tab === 'studio'} notify={notify} />
           </div>
           <div className="page-wrap" hidden={tab !== 'content'}>
             <ContentPage

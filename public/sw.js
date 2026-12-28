@@ -1,5 +1,5 @@
 /* DionStudios offline cache. The app has no server API; everything runs in the browser. */
-const CACHE = 'dionstudios-v2';
+const CACHE = 'dionstudios-v3';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg'];
 
 self.addEventListener('install', (event) => {
