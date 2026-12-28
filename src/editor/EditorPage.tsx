@@ -1216,7 +1216,11 @@ export function EditorPage({ active, notify, appSettings }: EditorPageProps) {
     readAutosave()
       .then((rec) => {
         if (cancelled) return;
-        if (rec && rec.project && Array.isArray(rec.project.clips)) {
+        const emptySaved =
+          !rec ||
+          !rec.project ||
+          (!rec.project.clips.length && !rec.project.audio.length && !rec.project.texts.length && !rec.project.stickers.length);
+        if (rec && rec.project && Array.isArray(rec.project.clips) && !emptySaved) {
           const assets: MediaAsset[] = [];
           const blobs = new Map<string, Blob>();
           for (const m of rec.media || []) {
@@ -1247,9 +1251,10 @@ export function EditorPage({ active, notify, appSettings }: EditorPageProps) {
           mediaRef.current = assets;
           setAudioAssets(audios);
           setProject(rec.project);
-          if (rec.project.clips.length || rec.project.texts.length || rec.project.audio.length || rec.project.stickers.length) {
-            notify('Last edits restored from auto-save.');
-          }
+          notify('Last edits restored from auto-save.');
+        } else {
+          // An untouched, empty project follows the default aspect ratio from App settings.
+          setProject({ ...defaultProject(), aspect: appSettingsRef.current.aspect });
         }
         finish();
       })
