@@ -1,0 +1,27 @@
+name: Import app source
+on:
+  push:
+    paths:
+      - '.github/workflows/import-app.yml'
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Import archive
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/app.tar.gz "https://tmpfiles.org/dl/1798494165.dfe076f559870eda/w4ATEXVFe8AD/dion-app.tar.gz"
+          mkdir -p /tmp/in
+          tar xzf /tmp/app.tar.gz -C /tmp/in
+          cp -r /tmp/in/. .
+          git config user.name "DionStudios Builder"
+          git config user.email "builder@dionstudios.org"
+          git add -A
+          git commit -m "Make the editor an installable app with Android APK and App settings"
+          git push origin HEAD:main
