@@ -2,6 +2,22 @@
 const CACHE = 'dionstudios-v2.0.0';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg'];
 
+async function fetchAndStore(cache, url) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const res = await fetch(new Request(url, { cache: 'reload' }));
+      if (res && res.ok) {
+        await cache.put(url, res.clone());
+        return true;
+      }
+    } catch {
+      // try again
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return false;
+}
+
 async function precache() {
   const cache = await caches.open(CACHE);
   let urls = SHELL;
@@ -16,13 +32,15 @@ async function precache() {
   } catch {
     // fall back to the shell list
   }
-  await Promise.all(
-    urls.map((u) =>
-      cache
-        .add(new Request(u, { cache: 'reload' }))
-        .catch(() => undefined)
-    )
-  );
+  // A few downloads at a time, with retries, so every file of the editor lands in the cache.
+  const queue = urls.slice();
+  const worker = async () => {
+    while (queue.length) {
+      const u = queue.shift();
+      if (u) await fetchAndStore(cache, u);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, queue.length) }, () => worker()));
 }
 
 self.addEventListener('install', (event) => {
@@ -49,7 +67,7 @@ self.addEventListener('message', (event) => {
           urls.map((u) =>
             cache
               .match(u, { ignoreVary: true })
-              .then((hit) => hit || cache.add(new Request(u, { mode: 'cors', credentials: 'same-origin' })).catch(() => undefined))
+              .then((hit) => hit || fetchAndStore(cache, u).catch(() => undefined))
           )
         )
       )
