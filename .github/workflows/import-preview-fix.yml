@@ -1,0 +1,35 @@
+name: Import preview fix
+
+on:
+  push:
+    paths:
+      - '.github/workflows/import-preview-fix.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-preview-fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and unpack fix
+        run: |
+          curl -fsSL 'https://tmpfiles.org/dl/1798482892.6b571447b66b92ca/w3ASEW6R0MGd/ds-preview-fix.tar.gz' -o /tmp/fix.tar.gz
+          tar -xzf /tmp/fix.tar.gz -C .
+      - name: Commit fix
+        run: |
+          git config user.name 'DionStudios Import'
+          git config user.email 'waandjapaulus01@gmail.com'
+          git add -A
+          if git diff --cached --quiet; then
+            echo 'Nothing to commit'
+          else
+            git commit -m 'Keep last video frame visible while preview seeks during playback'
+            for i in 1 2 3; do
+              git push && break
+              sleep 3
+              git pull --rebase
+            done
+          fi
