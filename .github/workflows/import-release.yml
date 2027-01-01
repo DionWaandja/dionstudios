@@ -1,0 +1,31 @@
+name: Import release
+on:
+  workflow_dispatch:
+jobs:
+  import-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download and extract release tarball
+        run: |
+          set -euo pipefail
+          UA='Mozilla/5.0'
+          PAGE=$(curl -sSL -A "$UA" https://tmpfiles.org/wTeNeKXo7nkg/release.tar.gz)
+          L=$(printf '%s' "$PAGE" | grep -oE '/dl/[^"<> ]+' | head -1)
+          test -n "$L"
+          curl -sSL -A "$UA" -o /tmp/release.tar.gz "https://tmpfiles.org$L"
+          echo "e6cb7222b37dc80fee474b5b070b8016069acb9d9d79719bc54d12a96f3dd7c3  /tmp/release.tar.gz" | sha256sum -c -
+          tar xzf /tmp/release.tar.gz -C .
+          sha256sum public/download/dionstudios.apk
+      - name: Commit release files
+        run: |
+          set -euo pipefail
+          git config user.name "DionStudios Builder"
+          git config user.email "builder@dionstudios.org"
+          git add -A
+          git commit -m "Add AI video tool: fal.ai Wan 3 prompt to clip and AI video key in App settings"
+          git push origin HEAD:main
