@@ -1223,6 +1223,129 @@
   border-color: var(--gold);
 }
 
+/* ---------- AI video panel ---------- */
+
+.pn-ai-prompt {
+  min-height: 74px;
+}
+
+.pn-ai-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.pn-ai-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pn-ai-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px dashed var(--line-soft);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.pn-ai-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 12px;
+  border: 1px solid rgba(240, 181, 82, 0.35);
+  border-radius: 12px;
+  background: rgba(240, 181, 82, 0.07);
+}
+
+.pn-ai-progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.pn-ai-progress-head strong {
+  font-weight: 700;
+}
+
+.pn-ai-progress-head span {
+  color: var(--gold-light);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.pn-ai-bar {
+  position: relative;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.pn-ai-bar span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 38%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--gold-deep), var(--gold-light));
+  animation: pn-ai-slide 1.4s ease-in-out infinite;
+}
+
+@keyframes pn-ai-slide {
+  from {
+    left: -38%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
+.pn-ai-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 11px 12px;
+  border: 1px solid rgba(255, 122, 102, 0.45);
+  border-radius: 12px;
+  background: rgba(255, 122, 102, 0.08);
+  color: #ffb5aa;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.pn-ai-error p {
+  margin: 0;
+}
+
+.pn-ai-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.pn-ai-video {
+  width: 100%;
+  max-height: 260px;
+  border-radius: 12px;
+  border: 1px solid var(--line-soft);
+  background: #000;
+}
+
+.pn-ai-ok {
+  color: var(--gold-light);
+}
+
 .pn-swatches {
   display: flex;
   align-items: center;

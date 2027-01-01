@@ -18,6 +18,7 @@ import { exportEditorVideo, probeEditorExportSupport } from './export';
 import { loadEditorMedia } from './load';
 import {
   AdjustPanel,
+  AiVideoPanel,
   AudioPanel,
   CanvasPanel,
   EffectsPanel,
@@ -66,6 +67,7 @@ interface EditorPageProps {
   active: boolean;
   notify: (message: string) => void;
   appSettings: EditorAppSettings;
+  onOpenAppSettings: () => void;
 }
 
 /* ---------- Speech recognition (keyless browser API) ---------- */
@@ -119,6 +121,7 @@ function speechErrorText(code?: string): string {
 
 const TOOLS: { id: ToolId; label: string; icon: IconName }[] = [
   { id: 'media', label: 'Media', icon: 'image' },
+  { id: 'ai', label: 'AI video', icon: 'sparkles' },
   { id: 'audio', label: 'Audio', icon: 'music' },
   { id: 'text', label: 'Text', icon: 'text' },
   { id: 'stickers', label: 'Stickers', icon: 'sparkles' },
@@ -141,6 +144,7 @@ const TOOL_TITLES: Record<ToolId, string> = {
   speed: 'Speed · slow motion, reverse, freeze',
   adjust: 'Adjust · colour',
   canvas: 'Canvas · ratio & background',
+  ai: 'AI video · prompt to clip (fal.ai · Wan 3)',
 };
 
 /* ---------- Clip factory ---------- */
@@ -177,7 +181,7 @@ function newClipForAsset(asset: MediaAsset): VideoClip {
   };
 }
 
-export function EditorPage({ active, notify, appSettings }: EditorPageProps) {
+export function EditorPage({ active, notify, appSettings, onOpenAppSettings }: EditorPageProps) {
   const appSettingsRef = useRef(appSettings);
   appSettingsRef.current = appSettings;
 
@@ -1369,6 +1373,7 @@ export function EditorPage({ active, notify, appSettings }: EditorPageProps) {
 
   const panel =
     tool === 'media' ? <MediaPanel api={api} /> :
+    tool === 'ai' ? <AiVideoPanel api={api} videoKey={appSettings.videoApiKey} onOpenKeySettings={onOpenAppSettings} /> :
     tool === 'audio' ? <AudioPanel api={api} /> :
     tool === 'text' ? <TextPanel api={api} /> :
     tool === 'stickers' ? <StickersPanel api={api} /> :

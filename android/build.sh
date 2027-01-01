@@ -10,8 +10,8 @@ export JAVA_HOME="${JAVA_HOME:-/tmp/android-build/jdk17}"
 export PATH="$JAVA_HOME/bin:$SDK/build-tools/34.0.0:$SDK/cmdline-tools/latest/bin:$PATH"
 BT="$SDK/build-tools/34.0.0"
 ANDROID_JAR="$SDK/platforms/android-34/android.jar"
-VERSION_NAME="2.0.0"
-VERSION_CODE="2"
+VERSION_NAME="2.0.1"
+VERSION_CODE="3"
 
 if [ ! -f "$ROOT/dist/index.html" ]; then
   echo "dist/ is missing. Run: npm run build" >&2

@@ -42,10 +42,36 @@ export function AppSettingsScreen({ open, onClose, settings, onChange, notify }:
   const [cacheBytes, setCacheBytes] = useState<number | null>(null);
   const [quota, setQuota] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [keyDraft, setKeyDraft] = useState('');
+  const [showKey, setShowKey] = useState(false);
   const [updateState, setUpdateState] = useState<{ kind: 'idle' | 'checking' | 'ok' | 'new' | 'error'; text: string; url?: string }>({
     kind: 'idle',
     text: '',
   });
+
+  const savedKey = settings.videoApiKey.trim();
+
+  useEffect(() => {
+    if (open) {
+      setKeyDraft(settings.videoApiKey);
+      setShowKey(false);
+    }
+  }, [open, settings.videoApiKey]);
+
+  const saveKey = () => {
+    const next = keyDraft.trim();
+    update({ videoApiKey: next });
+    setKeyDraft(next);
+    setShowKey(false);
+    notify(next ? 'AI video key saved on this device.' : 'AI video key removed from this device.');
+  };
+
+  const clearKey = () => {
+    setKeyDraft('');
+    setShowKey(false);
+    update({ videoApiKey: '' });
+    notify('AI video key removed from this device.');
+  };
 
   const refreshSizes = useCallback(async () => {
     try {
@@ -244,6 +270,47 @@ export function AppSettingsScreen({ open, onClose, settings, onChange, notify }:
           </section>
 
           <section className="appset-card">
+            <h3>AI video</h3>
+            <div className="appset-row appset-col">
+              <div>
+                <strong>AI video key (fal.ai)</strong>
+                <small>Used by the AI video tool in the editor to make a clip from a text prompt with Wan 3.</small>
+              </div>
+              <div className="appset-key-row">
+                <div className="appset-key-input">
+                  <input
+                    type={showKey ? 'text' : 'password'}
+                    value={keyDraft}
+                    onChange={(e) => setKeyDraft(e.target.value)}
+                    placeholder="Paste your fal.ai key"
+                    autoComplete="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    aria-label="AI video key"
+                  />
+                  <button type="button" className="icon-btn" onClick={() => setShowKey((v) => !v)} aria-label={showKey ? 'Hide AI video key' : 'Show AI video key'} title={showKey ? 'Hide key' : 'Show key'}>
+                    <Icon name={showKey ? 'eyeOff' : 'eye'} size={18} />
+                  </button>
+                </div>
+                <div className="appset-actions">
+                  <button type="button" className="btn btn-gold btn-small" onClick={saveKey} disabled={!keyDraft.trim()}>
+                    Save key
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-small" onClick={clearKey} disabled={!savedKey && !keyDraft.trim()}>
+                    Clear key
+                  </button>
+                </div>
+              </div>
+              <p className="appset-key-status" role="status" aria-live="polite">
+                {savedKey ? `Saved on this device: ${'•'.repeat(8)}${savedKey.slice(-4)}` : 'No key saved yet.'}
+              </p>
+              <p className="pn-note">
+                The key stays on this device only and is never uploaded to our server. This app has no server. The key is sent straight to fal.ai when you press Generate.
+              </p>
+            </div>
+          </section>
+
+          <section className="appset-card">
             <h3>Storage</h3>
             <div className="appset-stat">
               <div className="appset-stat-box">
@@ -306,7 +373,7 @@ export function AppSettingsScreen({ open, onClose, settings, onChange, notify }:
           </section>
 
           <div className="appset-foot">
-            <button type="button" className="btn btn-ghost btn-small" onClick={() => { onChange({ ...DEFAULT_APP_SETTINGS }); saveAppSettings({ ...DEFAULT_APP_SETTINGS }); notify('App settings reset to defaults.'); }}>
+            <button type="button" className="btn btn-ghost btn-small" onClick={() => { const next = { ...DEFAULT_APP_SETTINGS, videoApiKey: settings.videoApiKey }; onChange(next); saveAppSettings(next); notify('App settings reset to defaults. Your AI video key is kept.'); }}>
               Reset app settings
             </button>
             <span>App settings are stored on this device, separate from the website settings.</span>

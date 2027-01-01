@@ -80,7 +80,7 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setTextZoom(100);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(s.getUserAgentString() + " DionStudiosApp/2.0.0");
+        s.setUserAgentString(s.getUserAgentString() + " DionStudiosApp/2.0.1");
 
         webView.addJavascriptInterface(new Bridge(), "DionAndroid");
         webView.setWebViewClient(new AppClient());
@@ -332,7 +332,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String appVersion() {
-            return "2.0.0";
+            return "2.0.1";
         }
 
         private String safeName(String name) {

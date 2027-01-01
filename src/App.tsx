@@ -293,7 +293,7 @@ export function App() {
 
         <main className="main-content">
           <div className="page-wrap" hidden={tab !== 'studio'}>
-            <EditorPage active={tab === 'studio'} notify={notify} appSettings={appSettings} />
+            <EditorPage active={tab === 'studio'} notify={notify} appSettings={appSettings} onOpenAppSettings={() => setAppSettingsOpen(true)} />
           </div>
           <div className="page-wrap" hidden={tab !== 'content'}>
             <ContentPage

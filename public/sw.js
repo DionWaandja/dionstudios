@@ -1,5 +1,5 @@
 /* DionStudios offline cache. The app has no server API; everything runs in the browser. */
-const CACHE = 'dionstudios-v2.0.0';
+const CACHE = 'dionstudios-v2.0.1';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg'];
 
 async function fetchAndStore(cache, url) {

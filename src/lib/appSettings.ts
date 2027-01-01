@@ -1,8 +1,8 @@
 import type { EditorAspect } from '../editor/types';
 
 /** Version of the app bundle and the APK. Keep in sync with package.json and public/version.json. */
-export const APP_VERSION = '2.0.0';
-export const APP_BUILD = '2026-12-28';
+export const APP_VERSION = '2.0.1';
+export const APP_BUILD = '2027-01-01';
 export const APK_URL = '/api/download/android';
 export const APK_FILENAME = `DionStudios-${APP_VERSION}.apk`;
 export const UPDATE_INFO_URL = 'https://video.dionstudios.org/version.json';
@@ -16,6 +16,8 @@ export interface EditorAppSettings {
   transitionSoundVolume: number;
   /** Save the project and media in this device automatically. */
   autoSave: boolean;
+  /** fal.ai API key for AI video. Kept on this device only. Empty means no key. */
+  videoApiKey: string;
 }
 
 export const DEFAULT_APP_SETTINGS: EditorAppSettings = {
@@ -23,6 +25,7 @@ export const DEFAULT_APP_SETTINGS: EditorAppSettings = {
   aspect: '9:16',
   transitionSoundVolume: 0.9,
   autoSave: true,
+  videoApiKey: '',
 };
 
 const KEY = 'dionstudios.appsettings.v1';
@@ -44,6 +47,7 @@ export function loadAppSettings(): EditorAppSettings {
           ? Math.min(1.5, Math.max(0, p.transitionSoundVolume))
           : DEFAULT_APP_SETTINGS.transitionSoundVolume,
       autoSave: p.autoSave !== false,
+      videoApiKey: typeof p.videoApiKey === 'string' ? p.videoApiKey : '',
     };
   } catch {
     return { ...DEFAULT_APP_SETTINGS };

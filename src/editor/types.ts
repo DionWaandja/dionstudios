@@ -184,7 +184,8 @@ export type ToolId =
   | 'filters'
   | 'speed'
   | 'adjust'
-  | 'canvas';
+  | 'canvas'
+  | 'ai';
 
 export function defaultAdjust(): Adjust {
   return { brightness: 0, contrast: 0, saturation: 0, temperature: 0, vignette: 0, grain: 0 };

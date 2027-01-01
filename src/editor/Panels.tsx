@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ExportProgress, ExportResult, MusicId } from '../types';
 import { MUSIC_META } from '../lib/planner';
 import { Icon } from '../components/Icon';
@@ -25,6 +25,7 @@ import {
   transitionName,
 } from './presets';
 import type { EditorAspect, RampId, StickerClip, TextClip } from './types';
+import { DEFAULT_VIDEO_PROVIDER, errorText, type VideoGenAspect, type VideoGenProgress, type VideoGenResolution } from '../lib/videoGen';
 
 /* ---------- Small controls ---------- */
 
@@ -918,6 +919,237 @@ export function CanvasPanel({ api }: { api: EditorApi }) {
         </span>
       </div>
       <p className="pn-note">Export size: 720p = {exportFrameSize(p.aspect, 'hd').width}×{exportFrameSize(p.aspect, 'hd').height} · 1080p = {exportFrameSize(p.aspect, 'full').width}×{exportFrameSize(p.aspect, 'full').height} at 30 fps.</p>
+    </div>
+  );
+}
+
+/* ---------- AI video (prompt to clip) ---------- */
+
+const PROMPT_EXAMPLES = [
+  'A desert road at golden hour, drone shot pushing forward, dust in the light',
+  'Waves break on a rocky beach in slow motion, low camera near the water',
+  'A busy market street at night, warm lanterns, handheld camera walking through',
+];
+
+function aspectForProject(aspect: EditorAspect): VideoGenAspect {
+  if (aspect === '16:9' || aspect === '1:1' || aspect === '9:16') return aspect;
+  return '9:16';
+}
+
+export function AiVideoPanel({ api, videoKey, onOpenKeySettings }: { api: EditorApi; videoKey: string; onOpenKeySettings: () => void }) {
+  const provider = DEFAULT_VIDEO_PROVIDER;
+  const hasKey = Boolean(videoKey.trim());
+  const [prompt, setPrompt] = useState('');
+  const [duration, setDuration] = useState(5);
+  const [aspect, setAspect] = useState<VideoGenAspect>(() => aspectForProject(api.project.aspect));
+  const [resolution, setResolution] = useState<VideoGenResolution>('720p');
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<VideoGenProgress | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [errorNeedsKey, setErrorNeedsKey] = useState(false);
+  const [result, setResult] = useState<{ url: string; duration: number; name: string; model: string } | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const resultUrlRef = useRef<string | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      abortRef.current?.abort();
+      if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!busy) return;
+    const started = Date.now();
+    setElapsed(0);
+    const timer = window.setInterval(() => setElapsed(Math.round((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, [busy]);
+
+  const cancel = () => {
+    abortRef.current?.abort();
+  };
+
+  const generate = async () => {
+    if (busy) return;
+    const clean = prompt.trim();
+    if (!clean) {
+      setError('Type a prompt first. Describe the scene you want.');
+      setErrorNeedsKey(false);
+      return;
+    }
+    if (!hasKey) {
+      setError('Add your fal.ai key in App settings first.');
+      setErrorNeedsKey(true);
+      return;
+    }
+    setError(null);
+    setErrorNeedsKey(false);
+    setResult(null);
+    if (resultUrlRef.current) {
+      URL.revokeObjectURL(resultUrlRef.current);
+      resultUrlRef.current = null;
+    }
+    setProgress({ phase: 'submitting', message: 'Sending the prompt to fal.ai…' });
+    setBusy(true);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    try {
+      const out = await provider.generate(
+        { prompt: clean, duration, aspect, resolution },
+        {
+          apiKey: videoKey,
+          signal: controller.signal,
+          onProgress: (p) => {
+            if (mountedRef.current) setProgress(p);
+          },
+        }
+      );
+      const ext = out.mime.includes('webm') ? 'webm' : out.mime.includes('quicktime') ? 'mov' : 'mp4';
+      const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+      const name = `ai-video-${stamp}.${ext}`;
+      const file = new File([out.blob], name, { type: out.mime || 'video/mp4' });
+      if (!mountedRef.current) return;
+      setProgress({ phase: 'downloading', message: 'Adding the clip to the timeline…' });
+      await api.addMediaFiles([file]);
+      if (!mountedRef.current) return;
+      const url = URL.createObjectURL(out.blob);
+      resultUrlRef.current = url;
+      setResult({ url, duration, name, model: out.model });
+      setProgress(null);
+    } catch (err) {
+      if (!mountedRef.current) return;
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setProgress(null);
+        setError('Generation cancelled. No clip was added.');
+        setErrorNeedsKey(false);
+      } else {
+        const text = errorText(err);
+        setProgress(null);
+        setError(text);
+        setErrorNeedsKey(/key/i.test(text) && /rejected|no ai video key/i.test(text));
+      }
+    } finally {
+      if (mountedRef.current) setBusy(false);
+      abortRef.current = null;
+    }
+  };
+
+  return (
+    <div className="pn-body">
+      <p className="pn-section-title">Prompt to video · {provider.label}</p>
+      <textarea
+        className="pn-textarea pn-ai-prompt"
+        rows={3}
+        value={prompt}
+        onChange={(e) => setPrompt(e.target.value)}
+        placeholder="Describe the clip you want. Example: a red panda walking through a bamboo forest at sunrise"
+        aria-label="Video prompt"
+        maxLength={2000}
+        disabled={busy}
+      />
+      <div className="pn-btn-row">
+        <span className="pn-ai-label">Try:</span>
+        {PROMPT_EXAMPLES.map((ex, i) => (
+          <button key={i} type="button" className="pn-chip" disabled={busy} onClick={() => setPrompt(ex)} title={ex}>
+            Example {i + 1}
+          </button>
+        ))}
+      </div>
+
+      <div className="pn-row2">
+        <div className="pn-ai-field">
+          <span className="pn-ai-label">Length</span>
+          <div className="pn-seg" role="group" aria-label="Clip length">
+            {provider.durations.map((d) => (
+              <button key={d} type="button" className={duration === d ? 'is-active' : ''} aria-pressed={duration === d} disabled={busy} onClick={() => setDuration(d)}>
+                {d}s
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="pn-ai-field">
+          <span className="pn-ai-label">Aspect ratio</span>
+          <div className="pn-seg" role="group" aria-label="Aspect ratio">
+            {provider.aspects.map((a) => (
+              <button key={a} type="button" className={aspect === a ? 'is-active' : ''} aria-pressed={aspect === a} disabled={busy} onClick={() => setAspect(a)}>
+                {a}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="pn-ai-field">
+          <span className="pn-ai-label">Quality</span>
+          <div className="pn-seg" role="group" aria-label="Video quality">
+            {(['480p', '720p', '1080p'] as VideoGenResolution[]).map((r) => (
+              <button key={r} type="button" className={resolution === r ? 'is-active' : ''} aria-pressed={resolution === r} disabled={busy} onClick={() => setResolution(r)}>
+                {r}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {!hasKey && (
+        <div className="pn-ai-notice">
+          <p className="pn-note">Add your fal.ai key in App settings to generate a video. The key stays on this device only.</p>
+          <button type="button" className="pn-secondary" onClick={onOpenKeySettings}>
+            <Icon name="settings" size={16} /> Open App settings
+          </button>
+        </div>
+      )}
+
+      <div className="pn-actions">
+        <button type="button" className="pn-primary" onClick={() => void generate()} disabled={!hasKey || !prompt.trim() || busy}>
+          <Icon name="sparkles" size={17} /> {busy ? 'Generating…' : 'Generate clip'}
+        </button>
+        {busy && (
+          <button type="button" className="pn-secondary" onClick={cancel}>
+            Cancel
+          </button>
+        )}
+      </div>
+      <p className="pn-note">
+        The free plan on fal.ai gives 5 Wan 3 clips a day. A clip usually takes 1 to 3 minutes. When it is ready it is added to the timeline as a normal clip: cut it, add transitions and export it like any other clip.
+      </p>
+
+      {busy && progress && (
+        <div className="pn-ai-progress" role="status" aria-live="polite">
+          <div className="pn-ai-progress-head">
+            <strong>{progress.message}</strong>
+            <span>{elapsed}s</span>
+          </div>
+          <div className="pn-ai-bar" aria-hidden="true">
+            <span />
+          </div>
+          <p className="pn-note">Keep this tab open. You can press Cancel at any time.</p>
+        </div>
+      )}
+
+      {error && (
+        <div className="pn-ai-error" role="alert">
+          <p>{error}</p>
+          {errorNeedsKey && (
+            <button type="button" className="pn-secondary" onClick={onOpenKeySettings}>
+              <Icon name="settings" size={16} /> Open App settings
+            </button>
+          )}
+        </div>
+      )}
+
+      {result && (
+        <div className="pn-ai-result">
+          <p className="pn-section-title">Clip ready · {result.name}</p>
+          <video className="pn-ai-video" src={result.url} controls playsInline preload="metadata" aria-label="Generated video preview" />
+          <p className="pn-note pn-ai-ok">
+            Added to the timeline as a new clip ({result.model}). Go back to the timeline to cut it, add a transition or export it.
+          </p>
+        </div>
+      )}
     </div>
   );
 }

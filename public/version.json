@@ -1,6 +1,6 @@
 {
-  "version": "2.0.0",
-  "build": "2026-12-28",
+  "version": "2.0.1",
+  "build": "2027-01-01",
   "apk": "/api/download/android",
-  "notes": "Installable app with App settings, auto-save, offline cache and an Android APK."
+  "notes": "Adds the AI video tool (prompt to clip with fal.ai Wan 3) and the AI video key field in App settings."
 }
